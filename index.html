@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lienzos de Fe — Reporte Ads</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --card: #161a24;
+    --border: #252a38;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; padding: 24px; }
+  .header { max-width: 1200px; margin: 0 auto 32px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .header h1 { font-size: 22px; font-weight: 700; }
+  .header h1 span { color: var(--purple); }
+  .badge { background: #1e2230; border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; font-size: 12px; color: var(--muted); }
+  .container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .kpi label { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: block; margin-bottom: 8px; }
+  .kpi .val { font-size: 28px; font-weight: 700; line-height: 1; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .green { color: var(--green); }
+  .yellow { color: var(--yellow); }
+  .red { color: var(--red); }
+  .purple { color: var(--purple); }
+  .section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+  .section h2 { font-size: 15px; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab { padding: 6px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); transition: all .15s; }
+  .tab.active { background: var(--purple); border-color: var(--purple); color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 10px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { color: var(--text); }
+  td { padding: 11px 10px; border-bottom: 1px solid #1a1f2e; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1a1f2e; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .pill-green { background: rgba(34,197,94,.15); color: var(--green); }
+  .pill-yellow { background: rgba(234,179,8,.15); color: var(--yellow); }
+  .pill-red { background: rgba(239,68,68,.15); color: var(--red); }
+  .pill-gray { background: rgba(100,116,139,.15); color: var(--muted); }
+  .pill-purple { background: rgba(167,139,250,.15); color: var(--purple); }
+  .chart-wrap { height: 280px; position: relative; }
+  .actions { display: flex; flex-direction: column; gap: 12px; }
+  .action { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 10px; border: 1px solid var(--border); }
+  .action.urgent { border-color: rgba(239,68,68,.3); background: rgba(239,68,68,.04); }
+  .action.week { border-color: rgba(234,179,8,.3); background: rgba(234,179,8,.04); }
+  .action.scale { border-color: rgba(34,197,94,.3); background: rgba(34,197,94,.04); }
+  .action-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .action-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .action-body { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .action-impact { margin-top: 6px; font-size: 12px; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .sort-icon { display: inline; margin-left: 4px; color: var(--muted); }
+  .freq-bar { display: inline-block; height: 6px; border-radius: 3px; vertical-align: middle; margin-left: 6px; }
+  @media(max-width:768px) { .grid2 { grid-template-columns: 1fr; } .kpi .val { font-size: 22px; } }
+  .campaign-tag { font-size: 10px; color: var(--muted); }
+  .veredicto { font-weight: 600; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🎯 Lienzos de Fe — <span>Reporte Ads</span></h1>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="badge">📅 Domingo 22 Mar 2026</span>
+    <span class="badge">🕙 22:00 CST</span>
+    <span class="badge">Por MaxVirtual</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- KPIs hoy -->
+  <div class="kpi-grid">
+    <div class="kpi">
+      <label>Gasto Hoy</label>
+      <div class="val yellow">$300</div>
+      <div class="sub">MXN · 2 campañas</div>
+    </div>
+    <div class="kpi">
+      <label>Conversaciones</label>
+      <div class="val purple">19</div>
+      <div class="sub">mensajes iniciados</div>
+    </div>
+    <div class="kpi">
+      <label>Costo / Conv</label>
+      <div class="val yellow">$15.79</div>
+      <div class="sub">MXN · objetivo &lt; $10</div>
+    </div>
+    <div class="kpi">
+      <label>Mejor CTR hoy</label>
+      <div class="val green">7.41%</div>
+      <div class="sub">¿Foto arruinada?</div>
+    </div>
+    <div class="kpi">
+      <label>Dinero quemado</label>
+      <div class="val red">$86</div>
+      <div class="sub">"Una cosa" → $42/conv</div>
+    </div>
+    <div class="kpi">
+      <label>Oportunidad</label>
+      <div class="val green">+58%</div>
+      <div class="sub">más convs mismo budget</div>
+    </div>
+  </div>
+
+  <!-- Tabla ad sets -->
+  <div class="section">
+    <h2>📋 Ad Sets — Ranking de Batalla</h2>
+    <div class="tabs">
+      <button class="tab active" onclick="showView('hoy')">Hoy</button>
+      <button class="tab" onclick="showView('7d')">7 Días</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table id="table-hoy">
+      <thead>
+        <tr>
+          <th onclick="sortTable('table-hoy',0)">Ad Set <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-hoy',1)">Campaña</th>
+          <th onclick="sortTable('table-hoy',2)">Gasto <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-hoy',3)">CTR <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-hoy',4)">Freq <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-hoy',5)">Convs <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-hoy',6)">$/Conv <span class="sort-icon">↕</span></th>
+          <th>Veredicto</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>¿Foto arruinada?</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$1.50</td>
+          <td class="green"><strong>7.41%</strong></td>
+          <td>1.04</td>
+          <td>—</td>
+          <td class="green">—</td>
+          <td><span class="pill pill-green">⚡ ESCALAR</span></td>
+        </tr>
+        <tr>
+          <td><strong>RT10 - Normal - Many</strong></td>
+          <td><span class="campaign-tag">RT</span></td>
+          <td>$123.90</td>
+          <td class="green"><strong>3.96%</strong></td>
+          <td>1.00</td>
+          <td>12</td>
+          <td class="yellow">$10.33</td>
+          <td><span class="pill pill-purple">🔄 Reaprendizaje</span></td>
+        </tr>
+        <tr>
+          <td><strong>¿Para que tener mil fotos?</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$86.07</td>
+          <td class="red">0.82%</td>
+          <td class="red"><strong>2.40</strong></td>
+          <td>5</td>
+          <td class="red">$17.21</td>
+          <td><span class="pill pill-yellow">↻ ROTAR CREATIVO</span></td>
+        </tr>
+        <tr>
+          <td><strong>Una cosa es tener una foto</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$84.55</td>
+          <td class="yellow">2.46%</td>
+          <td>1.02</td>
+          <td>2</td>
+          <td class="red"><strong>$42.28</strong></td>
+          <td><span class="pill pill-red">⏸ PAUSAR HOY</span></td>
+        </tr>
+        <tr>
+          <td><strong>Me lo regalas?</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$1.69</td>
+          <td class="red">0%</td>
+          <td>1.00</td>
+          <td>—</td>
+          <td class="red">—</td>
+          <td><span class="pill pill-gray">👁 Monitorear</span></td>
+        </tr>
+        <tr>
+          <td><strong>Frida, amiga de Ale</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$0.97</td>
+          <td class="red">0%</td>
+          <td>1.09</td>
+          <td>—</td>
+          <td class="red">—</td>
+          <td><span class="pill pill-gray">👁 Monitorear</span></td>
+        </tr>
+        <tr>
+          <td><strong>Pared Vacía</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$1.11</td>
+          <td class="red">0%</td>
+          <td class="red"><strong>30.5</strong></td>
+          <td>—</td>
+          <td class="red">—</td>
+          <td><span class="pill pill-red">⏸ PAUSAR HOY</span></td>
+        </tr>
+        <tr>
+          <td><strong>Lo que ves todos los días</strong></td>
+          <td><span class="campaign-tag">Feb v2 · 15 Feb</span></td>
+          <td>$0.21</td>
+          <td class="red">0%</td>
+          <td>1.13</td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="pill pill-gray">👁 Monitorear</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <table id="table-7d" style="display:none">
+      <thead>
+        <tr>
+          <th onclick="sortTable('table-7d',0)">Ad Set <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-7d',1)">Gasto 7d <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-7d',2)">CTR <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-7d',3)">Freq <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-7d',4)">Convs <span class="sort-icon">↕</span></th>
+          <th onclick="sortTable('table-7d',5)">$/Conv <span class="sort-icon">↕</span></th>
+          <th>Veredicto</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>¿Foto arruinada? (15 Feb)</strong></td>
+          <td>$33.15</td>
+          <td class="green"><strong>5.78%</strong></td>
+          <td>1.10</td>
+          <td>4</td>
+          <td class="green"><strong>$8.29</strong></td>
+          <td><span class="pill pill-green">⚡ ESCALAR — único &lt;$10</span></td>
+        </tr>
+        <tr>
+          <td><strong>Lo que ves todos los días</strong></td>
+          <td>$44.43</td>
+          <td class="yellow">2.93%</td>
+          <td>1.09</td>
+          <td>3</td>
+          <td class="yellow">$14.81</td>
+          <td><span class="pill pill-yellow">📈 Mantener</span></td>
+        </tr>
+        <tr>
+          <td><strong>RT10 - Normal - Many</strong></td>
+          <td>$720.65</td>
+          <td class="green">3.21%</td>
+          <td>1.15</td>
+          <td>42</td>
+          <td class="yellow">$17.16</td>
+          <td><span class="pill pill-purple">🔄 Reaprendizaje → Evaluar Mar 24</span></td>
+        </tr>
+        <tr>
+          <td><strong>¿Para que tener mil fotos? (Winner)</strong></td>
+          <td>$1,806.03</td>
+          <td class="yellow">1.89%</td>
+          <td>1.26</td>
+          <td>100</td>
+          <td class="red">$18.06</td>
+          <td><span class="pill pill-yellow">↻ Rotar creativo</span></td>
+        </tr>
+        <tr>
+          <td><strong>Una cosa es tener una foto</strong></td>
+          <td>$3,540.65</td>
+          <td class="yellow">2.05%</td>
+          <td>1.28</td>
+          <td>178</td>
+          <td class="red">$19.89</td>
+          <td><span class="pill pill-red">⏸ Pausar</span></td>
+        </tr>
+        <tr>
+          <td><strong>Me lo regalas?</strong></td>
+          <td>$193.94</td>
+          <td class="yellow">1.78%</td>
+          <td>1.13</td>
+          <td>9</td>
+          <td class="red">$21.55</td>
+          <td><span class="pill pill-red">⏸ Pausar</span></td>
+        </tr>
+        <tr>
+          <td><strong>¿Para que tener mil fotos? (v1)</strong></td>
+          <td>$851.77</td>
+          <td class="yellow">1.74%</td>
+          <td>1.09</td>
+          <td>41</td>
+          <td class="red">$20.77</td>
+          <td><span class="pill pill-red">⏸ Pausar</span></td>
+        </tr>
+        <tr>
+          <td><strong>Pared Vacía</strong></td>
+          <td>$36.90</td>
+          <td class="red">0.15%</td>
+          <td class="red"><strong>17.97</strong></td>
+          <td>1</td>
+          <td class="red">$36.90</td>
+          <td><span class="pill pill-red">🔴 PAUSAR YA</span></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="grid2">
+    <div class="section">
+      <h2>📊 CTR por Ad Set (7 días)</h2>
+      <div class="chart-wrap"><canvas id="ctrChart"></canvas></div>
+    </div>
+    <div class="section">
+      <h2>💰 Costo / Conv por Ad Set (7 días)</h2>
+      <div class="chart-wrap"><canvas id="cpaChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Spend distribution -->
+  <div class="section">
+    <h2>🥧 Distribución de Gasto (7 días) — $7,369 MXN total</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center">
+      <div class="chart-wrap" style="height:240px"><canvas id="spendChart"></canvas></div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div style="display:flex;justify-content:space-between"><span>🔴 Una cosa es tener una foto</span><strong>$3,541 (48%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>🟡 ¿Para que tener mil fotos? (v2)</span><strong>$1,806 (25%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>🟡 RT10</span><strong>$721 (10%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>🟡 ¿Para que tener mil fotos? (v1)</span><strong>$852 (12%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>🔴 Me lo regalas?</span><strong>$194 (3%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>🟢 ¿Foto arruinada? ← GANADOR</span><strong>$33 (0.4%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>🔴 Pared Vacía</span><strong>$37 (0.5%)</strong></div>
+        <div style="display:flex;justify-content:space-between"><span>⚪ Lo que ves todos los días</span><strong>$44 (0.6%)</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diagnóstico -->
+  <div class="section">
+    <h2>🔬 Diagnóstico del Embudo</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      <div style="background:#1a1f2e;border-radius:8px;padding:16px">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Entrega (Meta)</div>
+        <div style="font-size:13px;color:var(--yellow)">⚠️ CPM alto en RT ($51) y "Una cosa" ($50)</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">Meta está cobrando caro por mostrar estos ads. "Foto arruinada" tiene mejor relevance score.</div>
+      </div>
+      <div style="background:#1a1f2e;border-radius:8px;padding:16px">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Atención (CTR)</div>
+        <div style="font-size:13px;color:var(--green)">✅ RT y ¿Foto arruinada? destacan</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">CTR 3.96% y 5.78% — el hook visual engancha. El problema NO es el creativo de estos dos.</div>
+      </div>
+      <div style="background:#1a1f2e;border-radius:8px;padding:16px">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Saturación (Freq)</div>
+        <div style="font-size:13px;color:var(--red)">🔴 "¿Para que tener...?" freq 2.40 hoy</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">Saturación activa. Cada día que pasa sube el costo. Pared Vacía tiene freq 30.5 — crítico.</div>
+      </div>
+      <div style="background:#1a1f2e;border-radius:8px;padding:16px">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px">Conversión</div>
+        <div style="font-size:13px;color:var(--yellow)">⚠️ "Una cosa" se rompe aquí</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px">CTR 2.46% pero $42/conv. La gente hace click pero no inicia conversación. El chat post-click no convence.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plan de acción -->
+  <div class="section">
+    <h2>🚀 Plan de Acción — Para Multiplicar Ventas</h2>
+    <div class="actions">
+      <div class="action urgent">
+        <div class="action-icon">🔴</div>
+        <div>
+          <div class="action-title">HOY — Pausar "Una cosa es tener una foto"</div>
+          <div class="action-body">Gastó $84.55 hoy con solo 2 conversaciones a <strong>$42.28/conv</strong> (4x el objetivo). En 7 días: $3,541 MXN el ad set más caro de la cuenta, $19.89/conv. El CTR de 2.46% indica que el creativo jalaba atención, pero algo en el flujo post-click rompe la conversión.</div>
+          <div class="action-impact green">💰 Redirigir ese presupuesto a "¿Foto arruinada?" = ~10 convs adicionales/día al mismo gasto</div>
+        </div>
+      </div>
+      <div class="action urgent">
+        <div class="action-icon">🔴</div>
+        <div>
+          <div class="action-title">HOY — Pausar "Pared Vacía"</div>
+          <div class="action-body">Frecuencia de <strong>30.5x hoy</strong> (17.97x en 7 días). La misma pequeña audiencia de 8 personas está viendo este ad 30 veces. CTR 0%, 0 conversiones en días. Además puede dañar el relevance score de la cuenta.</div>
+          <div class="action-impact red">☠️ Cada hora activo quema dinero y envenena la cuenta</div>
+        </div>
+      </div>
+      <div class="action scale">
+        <div class="action-icon">🟢</div>
+        <div>
+          <div class="action-title">HOY — Escalar "¿Foto arruinada?" 3x</div>
+          <div class="action-body">CTR de <strong>5.78%</strong> en 7 días (el doble del objetivo) y costo/conv de <strong>$8.29 MXN</strong> — el ÚNICO ad set por debajo del objetivo de $10. Solo ha gastado $33 en 7 días. Frecuencia 1.10, audiencia fresca. Tiene todo para escalar.</div>
+          <div class="action-impact green">📈 Si sube de ~$5/día a $150/día → estimado ~18 convs/día a $8-10 MXN cada una</div>
+        </div>
+      </div>
+      <div class="action week">
+        <div class="action-icon">🟡</div>
+        <div>
+          <div class="action-title">ESTA SEMANA — Rotar creativo de "¿Para que tener mil fotos?"</div>
+          <div class="action-body">Frecuencia 2.40 hoy (saturación activa). CTR cayó a 0.82% vs histórico mejor. El ángulo del ad set funciona (100 convs en 7 días) pero el creativo está agotado. Lanzar variación nueva: mismo ángulo conceptual, imagen/video distinto. No pausar hasta que la variación tenga 48h de datos.</div>
+          <div class="action-impact yellow">🔄 Mantener las convs de este ad set sin perder el aprendizaje</div>
+        </div>
+      </div>
+      <div class="action week">
+        <div class="action-icon">🟡</div>
+        <div>
+          <div class="action-title">24 MAR — Evaluar RT para escala</div>
+          <div class="action-body">RT termina reaprendizaje el 24 de marzo. Hoy ya muestra CTR <strong>3.96%</strong> y $10.33/conv con solo 5 días. Si el 24-25 mantiene CTR >3% y costo/conv &lt;$12 → aumentar presupuesto 20% cada 48h hasta llegar a la escala de "Una cosa" ($500+/día).</div>
+          <div class="action-impact green">🎯 RT fue el mejor histórico ($3.03/conv en Jul 2025) — tiene potencial para ser el nuevo líder</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Oportunidad -->
+  <div class="section" style="border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.03)">
+    <h2>💎 Oportunidad de Multiplicación</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:4px">
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Situación actual</div>
+        <div style="font-size:32px;font-weight:700;color:var(--yellow)">19</div>
+        <div style="font-size:12px;color:var(--muted)">convs/día · $15.79/conv</div>
+      </div>
+      <div style="text-align:center;display:flex;align-items:center;justify-content:center;font-size:32px">→</div>
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Con cambios propuestos</div>
+        <div style="font-size:32px;font-weight:700;color:var(--green)">~30+</div>
+        <div style="font-size:12px;color:var(--muted)">convs/día · ~$10/conv</div>
+      </div>
+      <div style="text-align:center;display:flex;align-items:center;justify-content:center">
+        <div>
+          <div style="font-size:28px;font-weight:700;color:var(--green)">+58%</div>
+          <div style="font-size:12px;color:var(--muted)">más conversaciones</div>
+          <div style="font-size:12px;color:var(--muted)">mismo presupuesto</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:16px;padding:12px;background:#1a1f2e;border-radius:8px;font-size:13px;color:var(--muted);line-height:1.6">
+      <strong style="color:var(--text)">Cálculo:</strong> Pausar "Una cosa" ($84/día, $42/conv) + "Pared Vacía" y redirigir a "¿Foto arruinada?" ($8.29/conv) + mantener RT ($10.33/conv). Con el mismo presupuesto de $300/día pasaríamos de 19 convs a ~30 convs. Si Fernanda cierra el 20% → <strong style="color:var(--green)">de ~4 ventas/día a ~6 ventas/día</strong>.
+    </div>
+  </div>
+
+  <div style="text-align:center;color:var(--muted);font-size:12px;padding:16px">
+    MaxVirtual · Lienzos de Fe · Datos en tiempo real de Meta Ads API
+  </div>
+
+</div>
+
+<script>
+// Charts
+const adsets7d = ['¿Foto arruinada?','Lo que ves...','RT10','¿Mil fotos? (v2)','Frida','¿Mil fotos? (v1)','Me lo regalas?','Una cosa...','Pared Vacía'];
+const ctrs7d = [5.78, 2.93, 3.21, 1.89, 1.79, 1.74, 1.78, 2.05, 0.15];
+const cpas7d = [8.29, 14.81, 17.16, 18.06, 20.54, 20.77, 21.55, 19.89, 36.90];
+
+const ctrColors = ctrs7d.map(v => v >= 3 ? 'rgba(34,197,94,.8)' : v >= 1.5 ? 'rgba(234,179,8,.8)' : 'rgba(239,68,68,.8)');
+const cpaColors = cpas7d.map(v => v < 10 ? 'rgba(34,197,94,.8)' : v <= 17 ? 'rgba(234,179,8,.8)' : 'rgba(239,68,68,.8)');
+
+const chartDefaults = {
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1a1f2e' } },
+    y: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#1a1f2e' } }
+  }
+};
+
+new Chart(document.getElementById('ctrChart'), {
+  type: 'bar',
+  data: { labels: adsets7d, datasets: [{ data: ctrs7d, backgroundColor: ctrColors, borderRadius: 4 }] },
+  options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, annotation: {} }, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, ticks: { ...chartDefaults.scales.y.ticks, callback: v => v + '%' } } } }
+});
+
+new Chart(document.getElementById('cpaChart'), {
+  type: 'bar',
+  data: { labels: adsets7d, datasets: [{ data: cpas7d, backgroundColor: cpaColors, borderRadius: 4 }] },
+  options: { ...chartDefaults, scales: { ...chartDefaults.scales, y: { ...chartDefaults.scales.y, ticks: { ...chartDefaults.scales.y.ticks, callback: v => '$' + v } } } }
+});
+
+new Chart(document.getElementById('spendChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Una cosa', '¿Mil fotos? v2', '¿Mil fotos? v1', 'RT10', 'Me lo regalas?', 'Lo que ves', 'Pared Vacía', '¿Foto arruinada?'],
+    datasets: [{ data: [3541, 1806, 852, 721, 194, 44, 37, 33], backgroundColor: ['#ef4444','#eab308','#f97316','#a78bfa','#ef4444','#64748b','#dc2626','#22c55e'], borderWidth: 0 }]
+  },
+  options: { plugins: { legend: { display: false } }, cutout: '65%' }
+});
+
+// Tabs
+function showView(v) {
+  document.getElementById('table-hoy').style.display = v === 'hoy' ? '' : 'none';
+  document.getElementById('table-7d').style.display = v === '7d' ? '' : 'none';
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0&&v==='hoy')||(i===1&&v==='7d')));
+}
+
+// Sort
+let sortState = {};
+function sortTable(id, col) {
+  const tbl = document.getElementById(id);
+  const tbody = tbl.querySelector('tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr'));
+  const asc = sortState[id+col] !== 'asc';
+  sortState[id+col] = asc ? 'asc' : 'desc';
+  rows.sort((a, b) => {
+    const av = a.querySelectorAll('td')[col].innerText.replace(/[^0-9.]/g,'') || '0';
+    const bv = b.querySelectorAll('td')[col].innerText.replace(/[^0-9.]/g,'') || '0';
+    const n = parseFloat(av) - parseFloat(bv);
+    return asc ? (isNaN(n) ? av.localeCompare(bv) : n) : (isNaN(n) ? bv.localeCompare(av) : -n);
+  });
+  rows.forEach(r => tbody.appendChild(r));
+}
+</script>
+</body>
+</html>
